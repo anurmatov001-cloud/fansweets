@@ -1759,6 +1759,8 @@ function renderNav() {
   // Юқори панел: эга — «кимнинг кўзи билан кўриш», ходим — ўз лавозими
   const va = $("#viewas"), whoEl = $("#who");
   $("#logout").hidden = !S.worker;
+  // Кириш экранида меню ва «кўриниш» танлови кўринмайди
+  if (S.identity && S.loaded.has("workers") && needLogin()) { $("#nav").innerHTML = ""; $("#tabs").innerHTML = ""; va.hidden = true; whoEl.textContent = ""; return; }
   if (S.worker) { va.hidden = true; whoEl.textContent = `👤 ${who(S.worker)} · ${myRole()?.name || ""}`; }
   else if (S.isOwner) { va.hidden = false; whoEl.textContent = "Кўриниш:"; va.innerHTML = `<option value="">Эга (ҳамма рухсат)</option>` + S.roles.map((x) => `<option value="${esc(x.id)}" ${x.id === S.viewAs ? "selected" : ""}>${esc(x.name)} кўзи билан</option>`).join(""); }
   else { va.hidden = true; whoEl.textContent = S.db ? roleLabel() : ""; }
