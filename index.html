@@ -1366,7 +1366,6 @@ function vHome() {
   const wd = new Date(D + "T12:00").toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let h = ph(isToday ? "Бугун" : "Кунлик ҳисобот", wd, isToday ? (can("sale") ? `<a class="btn" href="#sale-new">➕ Янги сотув</a>` : can("stock-in") ? `<a class="btn" href="#stock-in">📥 Кирим</a>` : "") : "");
   h += `<div class="daybar"><button type="button" class="light" data-a="dayShift" data-id="-1" aria-label="Олдинги кун">‹</button><input type="date" id="homeDay" value="${D}" max="${today()}" aria-label="Кунни танланг"><button type="button" class="light" data-a="dayShift" data-id="1" aria-label="Кейинги кун" ${isToday ? "disabled" : ""}>›</button>${isToday ? "" : `<button type="button" class="light sm" data-a="dayGo" data-id="">Бугунга қайтиш</button>`}</div>`;
-  if (isToday && can("att")) h += myAttCard();
   const tile = (k, href, label, val, sub, bad) => canView(k) ? `<a href="#${href}"><span>${label}</span><b class="${bad ? "bad" : ""}">${val}</b><small>${sub}</small></a>` : "";
   h += `<div class="kpi">
     ${tile("sale", "sales", "Сотув", som(sum), `${daySales.length} та · B2B ${som(b2b)} · B2C ${som(sum - b2b)}`)}
