@@ -245,7 +245,7 @@ button:disabled { opacity: .5; cursor: default; }
 // ================= Созламалар =================
 const NAV = [
   ["", [["home", "Бугун", "📊"]]],
-  ["Тайёр маҳсулот склади", [["stock", "Қолдиқ", "📦"], ["stock-in", "Кирим (цехдан)", "📥"], ["cut", "Контейнерга бўлиш", "✂️"], ["writeoff", "Ҳисобдан чиқариш", "📤"], ["inventory", "Инвентаризация", "🧮"], ["ret-stock", "Возврат склади", "♻️"], ["moves", "Ҳаракатлар тарихи", "🕘"]]],
+  ["Тайёр маҳсулот склади", [["stock", "Қолдиқ", "📦"], ["stock-in", "Кирим (цехдан)", "📥"], ["writeoff", "Ҳисобдан чиқариш", "📤"], ["inventory", "Инвентаризация", "🧮"], ["ret-stock", "Возврат склади", "♻️"], ["moves", "Ҳаракатлар тарихи", "🕘"]]],
   ["Сотув", [["sale-new", "Янги сотув", "➕"], ["sales", "Сотувлар", "🧾"], ["clients", "Мижозлар", "👥"], ["cbot", "Мижоз боти (B2B / B2C)", "🤖"]]],
   ["Ходимлар", [["sbot", "Ходим боти", "📱"], ["attendance", "Давомат (келди-кетди)", "🕘"], ["payroll", "Ойлик ҳисоби", "💰"]]],
   ["Қарздорлик", [["debts", "Қарздорлар", "💰"], ["pay", "Тўлов қабул қилиш", "💵"], ["returns", "Возвратлар", "↩️"]]],
@@ -320,7 +320,7 @@ function flash(text, kind = "ok") {
 
 // ================= Ҳисоб (қолдиқ ва қарз сақланмайди — ҳаракатлардан ҳисобланади) =================
 // Контейнер — тортнинг алоҳида «маҳсулоти»: ўз қолдиғи ва нархи бор, бутун торт қолдиғига аралашмайди
-const contOf = (p) => p && p.cont ? { id: p.id + "#c", name: `${p.name} — контейнер`, unit: "конт.", parts: 1, split: false, priceB2b: p.contB2b || 0, priceB2c: p.contB2c || 0, min: p.contMin || 0, active: p.active, virtual: true, baseId: p.id, perWhole: p.contPer || 8 } : null;
+const contOf = (p) => false && p && p.cont ? { id: p.id + "#c", name: `${p.name} — контейнер`, unit: "конт.", parts: 1, split: false, priceB2b: p.contB2b || 0, priceB2c: p.contB2c || 0, min: p.contMin || 0, active: p.active, virtual: true, baseId: p.id, perWhole: p.contPer || 8 } : null;
 const allProds = () => S.products.flatMap((p) => [p, contOf(p)].filter(Boolean));
 const products = () => allProds().filter((p) => p.active !== false).sort((a, b) => a.name.localeCompare(b.name));
 const productById = (id) => { id = String(id || ""); if (id.endsWith("#c")) return contOf(S.products.find((p) => p.id === id.slice(0, -2))) || undefined; return S.products.find((p) => p.id === id); };
@@ -332,7 +332,8 @@ const custById = (id) => S.customers.find((c) => c.id === id);
 const lineWh = (m, l) => l.wh || m.wh || "main";
 // Бўлиб сотиладиган маҳсулот: 1 бутун = parts бўлак. Қолдиқ энг кичик бирликда (бўлакда) ҳисобланади.
 // Ҳар бир қатор ўша пайтдаги бўлак сонини (pp) сақлайди — шунинг учун кейин ўзгартирилса ҳам ҳисоб бузилмайди.
-const partsOf = (p) => (p && p.split && p.parts > 1 ? p.parts : 1);
+// Бўлиб сотиш олиб ташланди: ҳамма маҳсулот бутун донада. Эски «бўлак» ёзувлари донага айлантириб ҳисобланади.
+const partsOf = (p) => 1;
 function balance(pid, wh = "main") { const P = partsOf(productById(pid)); let s = 0; for (const m of S.moves) for (const l of m.lines || []) if (l.pid === pid && lineWh(m, l) === wh) s += l.qty * P / (l.pp || 1); return Math.round(s); }
 // Миқдорни ўқишга қулай кўриниш: «3 дона 5 бўлак»
 function qtyText(p, q) {
@@ -342,7 +343,7 @@ function qtyText(p, q) {
 }
 const lineQty = (l) => { const p = productById(l.pid), k = unitK(l.unit); return k ? `${fmt(l.uq)} × ${k}/${l.pp}${k * 2 === l.pp ? " (ярим)" : ""}` : `${fmt(l.uq ?? (l.qty / (l.pp || 1)))} ${p?.unit || "дона"}`; };
 const lineText = (l) => `${pname(l.pid)} × ${lineQty(l)}`;
-const moveQty = (l) => { const p = productById(l.pid); return qtyText(p, Math.round(l.qty * partsOf(p) / (l.pp || 1))); };
+const moveQty = (l) => { const p = productById(l.pid), v = l.qty / (l.pp || 1); return Number.isInteger(v) ? qtyText(p, v) : `${String(+v.toFixed(2)).replace(".", ",")} ${p?.unit || "дона"}`; };
 const partPriceOf = (p, kind) => (kind === "b2b" ? p?.partB2b : p?.partB2c) || 0;
 const docNo = (d) => (d?.no ? String(d.no) : shortId(d?.id || ""));
 const saleNo = (id) => docNo(S.sales.find((x) => x.id === id) || { id });
@@ -686,23 +687,23 @@ const A = {
       if (!(b2b >= 0) || !(b2c >= 0)) throw new UserError("Нархлар бутун сон бўлсин (сўм).");
       if (!(min >= 0)) throw new UserError("Минимал қолдиқ бутун сон бўлсин.");
       if (S.products.some((x) => x.id !== p?.id && normName(x.name) === normName(name))) throw new UserError("Бу номли маҳсулот бор.");
-      const split = !!f.split.checked, parts = split ? 4 : 1;
+      const split = false, parts = 1;
       let pb = null, pc = null;
       if (split) {
         pb = toInt(f.pb2b.value); pc = toInt(f.pb2c.value);
         if (!(pb >= 0) || !(pc >= 0)) throw new UserError("1/4 (чорак) нархини ёзинг (B2B ва B2C, сўмда).");
       }
       // Контейнер: алоҳида қолдиқ ва нарх
-      const cont = !!f.cont.checked, contPer = cont ? toInt(f.contPer.value) : null;
+      const cont = false, contPer = null;
       let cb = null, cc = null, cmin = 0;
       if (cont) {
         if (!(contPer >= 2)) throw new UserError("1 бутун нечта контейнерга бўлинишини танланг.");
         cb = toInt(f.cb2b.value); cc = toInt(f.cb2c.value); cmin = f.cmin.value.trim() ? toInt(f.cmin.value) : 0;
         if (!(cb >= 0) || !(cc >= 0)) throw new UserError("1 контейнер нархини ёзинг (B2B ва B2C, сўмда).");
         if (!(cmin >= 0)) throw new UserError("Контейнер минимал қолдиғи бутун сон бўлсин.");
-      } else if (p?.cont && (balance(p.id + "#c") || balance(p.id + "#c", "ret"))) throw new UserError(`Контейнер қолдиғи бор (${balance(p.id + "#c")} конт.). Аввал уни сотинг ёки ҳисобдан чиқаринг.`);
+      }
       // Бўлак сони ўзгарса, мавжуд қолдиқ янги бўлакка аниқ ўтиши керак
-      if (p && partsOf(p) !== (split ? parts : 1)) {
+      if (false) {
         const Pn = split ? parts : 1;
         for (const wh of ["main", "ret"]) {
           let q = 0; for (const m of S.moves) for (const l of m.lines || []) if (l.pid === p.id && lineWh(m, l) === wh) q += l.qty * Pn / (l.pp || 1);
@@ -1472,7 +1473,7 @@ function vStock() {
   const pr = canView("products");
   h += `<div class="toolbar">${searchBox("stock", "Маҳсулот номи")}</div>`;
   h += `<div class="wrap"><table><thead><tr><th>Маҳсулот</th><th class="n">Асосий склад</th><th class="n">Мин.</th><th>Ҳолат</th><th class="n">Бугун кирди</th><th class="n">Бугун сотилди</th><th class="n">Возврат складида</th>${pr ? `<th class="n">B2B нарх</th><th class="n">B2C нарх</th>` : ""}</tr></thead><tbody>` +
-    list.filter((p) => hit("stock", p.name)).map((p) => `<tr class="${p.active === false ? "off" : p.min > 0 && balance(p.id) < p.min * partsOf(p) ? "low" : ""}"><td><b>${esc(p.name)}</b>${p.split ? ` <span class="badge b-b2c">1/${p.parts}</span>` : ""}</td><td class="n">${esc(qtyText(p, balance(p.id)))}</td><td class="n">${p.min ? fmt(p.min) : "—"}</td><td>${p.active === false ? `<span class="badge">Яширилган</span>` : stockBadge(p)}</td><td class="n">${sumKind("in", p, 1)}</td><td class="n">${sumKind("sale", p, -1)}</td><td class="n">${balance(p.id, "ret") ? esc(qtyText(p, balance(p.id, "ret"))) : "—"}</td>${pr ? `<td class="n">${som(p.priceB2b || 0)}</td><td class="n">${som(p.priceB2c || 0)}</td>` : ""}</tr>`).join("") + `</tbody></table></div>`;
+    list.filter((p) => hit("stock", p.name)).map((p) => `<tr class="${p.active === false ? "off" : p.min > 0 && balance(p.id) < p.min * partsOf(p) ? "low" : ""}"><td><b>${esc(p.name)}</b></td><td class="n">${esc(qtyText(p, balance(p.id)))}</td><td class="n">${p.min ? fmt(p.min) : "—"}</td><td>${p.active === false ? `<span class="badge">Яширилган</span>` : stockBadge(p)}</td><td class="n">${sumKind("in", p, 1)}</td><td class="n">${sumKind("sale", p, -1)}</td><td class="n">${balance(p.id, "ret") ? esc(qtyText(p, balance(p.id, "ret"))) : "—"}</td>${pr ? `<td class="n">${som(p.priceB2b || 0)}</td><td class="n">${som(p.priceB2c || 0)}</td>` : ""}</tr>`).join("") + `</tbody></table></div>`;
   return h;
 }
 function vStockIn() {
@@ -1518,7 +1519,7 @@ function movesTable(list) {
 }
 const moveHit = (m) => hit("moves", m.no, m.ref, m.note, m.reason, m.saleId ? saleNo(m.saleId) : "", ...(m.lines || []).map((l) => pname(l.pid)));
 function vMoves() {
-  const tabs = [["all", "Ҳаммаси"], ["in", "Кирим"], ["sale", "Сотув"], ["ret", "Возврат"], ["out", "Чиқим"], ["transfer", "Складлар орасида"], ["inv", "Инвентаризация"], ["cut", "Контейнер"], ["storno", "Бекор"]];
+  const tabs = [["all", "Ҳаммаси"], ["in", "Кирим"], ["sale", "Сотув"], ["ret", "Возврат"], ["out", "Чиқим"], ["transfer", "Складлар орасида"], ["inv", "Инвентаризация"], ["storno", "Бекор"]];
   const list = S.moves.filter((m) => (S.moveTab === "all" || m.kind === S.moveTab) && moveHit(m)).slice().reverse().slice(0, 300);
   return ph("Склад ҳаракатлари тарихи", "Ҳеч нарса ўчирилмайди: ҳар бир ўзгариш шу ерда қолади.") +
     `<div class="toolbar"><div class="seg">${tabs.map(([k, l]) => `<button type="button" class="${S.moveTab === k ? "on" : ""}" data-a="moveTab" data-id="${k}">${l}</button>`).join("")}</div>${searchBox("moves", "№, маҳсулот, изоҳ")}</div>` + movesTable(list);
@@ -1706,26 +1707,17 @@ function vClient(id) {
 
 function vProducts() {
   const ed = can("products");
-  let h = ph("Маҳсулотлар ва нархлар", "Ҳар бир маҳсулотга дўкон (B2B) ва мижоз (B2C) нархи. Тортни 1/4, 2/4, 3/4 қилиб сотсангиз — 🍰 белгисини, контейнерга бўлсангиз — 📦 белгисини қўйинг.");
+  let h = ph("Маҳсулотлар ва нархлар", "Ҳар бир маҳсулотга дўкон (B2B) ва мижоз (B2C) нархи. Минимал қолдиқдан кам бўлса, огоҳлантиради.");
   if (!ed) h += noEdit("products");
   h += `<div class="toolbar">${searchBox("products", "Маҳсулот номи")}</div>`;
   const list = S.products.filter((p) => hit("products", p.name)).sort((a, b) => (a.active === false) - (b.active === false) || a.name.localeCompare(b.name));
   const fields = (p, pre) => `<div class="row" style="margin-top:0"><div><label for="${pre}-name">Номи</label><input id="${pre}-name" name="name" value="${esc(p?.name || "")}"></div><div style="flex:0 1 110px"><label for="${pre}-unit">Бирлик</label><input id="${pre}-unit" name="unit" value="${esc(p?.unit || "дона")}"></div>
     <div style="flex:0 1 150px"><label for="${pre}-b2b">B2B нарх (сўм)</label><input id="${pre}-b2b" name="b2b" inputmode="numeric" value="${p ? (p.priceB2b || 0) / 100 : ""}"></div><div style="flex:0 1 150px"><label for="${pre}-b2c">B2C нарх (сўм)</label><input id="${pre}-b2c" name="b2c" inputmode="numeric" value="${p ? (p.priceB2c || 0) / 100 : ""}"></div>
     <div style="flex:0 1 120px"><label for="${pre}-min">Мин. қолдиқ</label><input id="${pre}-min" name="min" inputmode="numeric" value="${p?.min || ""}"></div></div>
-    <div class="row"><label class="chk" for="${pre}-split"><input type="checkbox" id="${pre}-split" name="split" data-splitchk data-box="splitbox" ${p?.split ? "checked" : ""}> 🍰 Бутун тортни 4 га бўлиб сотиш (1/4, 2/4, 3/4)</label></div>
-    <div class="row splitbox" ${p?.split ? "" : "hidden"}>
-    <div style="flex:0 1 190px"><label for="${pre}-pb2b">1/4 B2B нархи</label><input id="${pre}-pb2b" name="pb2b" inputmode="numeric" value="${p?.split && p.parts === 4 ? (p.partB2b || 0) / 100 : ""}"></div><div style="flex:0 1 190px"><label for="${pre}-pb2c">1/4 B2C нархи</label><input id="${pre}-pb2c" name="pb2c" inputmode="numeric" value="${p?.split && p.parts === 4 ? (p.partB2c || 0) / 100 : ""}"></div>
-    ${p?.split && p.parts !== 4 ? `<p class="msg info" style="flex-basis:100%;margin:0">Бу торт эски тартибда: 1/${p.parts} бўлак, нархи B2B ${som(p.partB2b || 0)} · B2C ${som(p.partB2c || 0)}. Энди 1/4 (чорак) нархини ёзинг. Майда бўлакларни контейнер сифатида сотиш учун пастдаги 📦 белгисини қўйинг.</p>` : ""}
-    <p class="mut" style="flex-basis:100%;margin:0">Сотувда: бутун, 1/4, 2/4 (ярим) ёки 3/4 танланади. 2/4 нархи = 1/4 × 2. Ҳаммаси бутун торт қолдиғидан чиқади.</p></div>
-    <div class="row"><label class="chk" for="${pre}-cont"><input type="checkbox" id="${pre}-cont" name="cont" data-splitchk data-box="contbox" ${p?.cont ? "checked" : ""}> 📦 Контейнерга бўлиб сотилади (алоҳида қолдиқ)</label></div>
-    <div class="row splitbox contbox" ${p?.cont ? "" : "hidden"}><div style="flex:0 1 210px"><label for="${pre}-contPer">1 бутун = нечта контейнер</label><select id="${pre}-contPer" name="contPer">${[4, 6, 8, 10, 12, 16].map((n) => `<option value="${n}" ${(p?.contPer || 8) === n ? "selected" : ""}>${n} та контейнер</option>`).join("")}</select></div>
-    <div style="flex:0 1 170px"><label for="${pre}-cb2b">1 контейнер B2B</label><input id="${pre}-cb2b" name="cb2b" inputmode="numeric" value="${p?.cont ? (p.contB2b || 0) / 100 : ""}"></div><div style="flex:0 1 170px"><label for="${pre}-cb2c">1 контейнер B2C</label><input id="${pre}-cb2c" name="cb2c" inputmode="numeric" value="${p?.cont ? (p.contB2c || 0) / 100 : ""}"></div>
-    <div style="flex:0 1 150px"><label for="${pre}-cmin">Контейнер мин.</label><input id="${pre}-cmin" name="cmin" inputmode="numeric" value="${p?.contMin || ""}"></div>
-    <p class="mut" style="flex-basis:100%;margin:0">«✂️ Контейнерга бўлиш»да бутун торт (ёки чораги) контейнерга айлантирилади. Контейнерлар «${esc(p?.name || "Торт")} — контейнер» номи билан алоҳида сотилади ва бутун торт қолдиғига аралашмайди.</p></div>`;
-  h += list.length ? `<div class="wrap"><table><thead><tr><th>Маҳсулот</th><th class="n">B2B нарх</th><th class="n">B2C нарх</th><th>Бўлиб сотиш</th><th class="n">Мин.</th><th class="n">Қолдиқ</th>${ed ? "<th></th>" : ""}</tr></thead><tbody>${list.map((p) => S.editProduct === p.id && ed
-    ? `<tr><td colspan="7"><form data-f="saveProduct" data-id="${esc(p.id)}">${fields(p, "ep")}<div class="row"><div class="fit"><button>Сақлаш</button></div><div class="fit"><button type="button" class="light" data-a="editProduct" data-id="">Бекор</button></div></div></form></td></tr>`
-    : `<tr class="${p.active === false ? "off" : ""}"><td><b>${esc(p.name)}</b> <span class="mut">${esc(p.unit)}</span></td><td class="n">${som(p.priceB2b || 0)}</td><td class="n">${som(p.priceB2c || 0)}</td><td>${[p.split ? `🍰 1/${p.parts}: B2B ${som(p.partB2b || 0)} · B2C ${som(p.partB2c || 0)}` : "", p.cont ? `📦 1 бутун = ${p.contPer || 8} конт.: B2B ${som(p.contB2b || 0)} · B2C ${som(p.contB2c || 0)} · қолдиқ ${fmt(balance(p.id + "#c"))}` : ""].filter(Boolean).join("<br>") || "—"}</td><td class="n">${p.min || "—"}</td><td class="n">${esc(qtyText(p, balance(p.id)))}</td>${ed ? `<td class="n"><button type="button" class="light sm" data-a="editProduct" data-id="${esc(p.id)}">Таҳрир</button> <button type="button" class="light sm" data-a="toggleProduct" data-id="${esc(p.id)}">${p.active === false ? "Ёқиш" : "Яшириш"}</button></td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Маҳсулот топилмади.</div>`;
+`;
+  h += list.length ? `<div class="wrap"><table><thead><tr><th>Маҳсулот</th><th class="n">B2B нарх</th><th class="n">B2C нарх</th><th class="n">Мин.</th><th class="n">Қолдиқ</th>${ed ? "<th></th>" : ""}</tr></thead><tbody>${list.map((p) => S.editProduct === p.id && ed
+    ? `<tr><td colspan="6"><form data-f="saveProduct" data-id="${esc(p.id)}">${fields(p, "ep")}<div class="row"><div class="fit"><button>Сақлаш</button></div><div class="fit"><button type="button" class="light" data-a="editProduct" data-id="">Бекор</button></div></div></form></td></tr>`
+    : `<tr class="${p.active === false ? "off" : ""}"><td><b>${esc(p.name)}</b> <span class="mut">${esc(p.unit)}</span></td><td class="n">${som(p.priceB2b || 0)}</td><td class="n">${som(p.priceB2c || 0)}</td><td class="n">${p.min || "—"}</td><td class="n">${esc(qtyText(p, balance(p.id)))}</td>${ed ? `<td class="n"><button type="button" class="light sm" data-a="editProduct" data-id="${esc(p.id)}">Таҳрир</button> <button type="button" class="light sm" data-a="toggleProduct" data-id="${esc(p.id)}">${p.active === false ? "Ёқиш" : "Яшириш"}</button></td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Маҳсулот топилмади.</div>`;
   if (ed) h += `<form class="card" data-f="saveProduct" style="margin-top:16px"><b class="ct">➕ Янги маҳсулот</b>${fields(null, "np")}<div class="row"><div class="fit"><button>Қўшиш</button></div></div></form>`;
   return h;
 }
@@ -1806,7 +1798,7 @@ const VIEWS = { cut: vCut, cbot: vCBot, sbot: vSBot, payroll: vPayroll, orders: 
 // Ҳар бир саҳифа қайси рухсатга боғлиқ
 const PAGE_PERM = { cut: "stock-in", "sale-new": "sale", sales: "sale", pay: "debts", staff: null };
 const pagePerm = (r) => r.startsWith("sale-") && r !== "sale-new" ? "sale" : r.startsWith("client-") ? "clients" : (r in PAGE_PERM ? PAGE_PERM[r] : r);
-const pageOk = (r) => { if (r === "orders" || r.startsWith("order-")) return false; if (r === "staff" || r === "payroll" || r.startsWith("worker-")) return fullAccess(); if (r === "sbot") return can("att") || fullAccess(); if (r === "attendance") return can("att") || canView("att-all"); if (r.startsWith("order-")) return canView("orders"); if (r.startsWith("client-")) return canView("clients") || canView("debts"); const k = pagePerm(r); return canView(k); };
+const pageOk = (r) => { if (r === "cut") return false; if (r === "orders" || r.startsWith("order-")) return false; if (r === "staff" || r === "payroll" || r.startsWith("worker-")) return fullAccess(); if (r === "sbot") return can("att") || fullAccess(); if (r === "attendance") return can("att") || canView("att-all"); if (r.startsWith("order-")) return canView("orders"); if (r.startsWith("client-")) return canView("clients") || canView("debts"); const k = pagePerm(r); return canView(k); };
 const route = () => (location.hash || "#home").slice(1);
 
 // ================= Чизиш =================
